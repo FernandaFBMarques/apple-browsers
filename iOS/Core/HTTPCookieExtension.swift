@@ -17,6 +17,7 @@
 //  limitations under the License.
 //
 
+import BrowserServicesKit
 import WebKit
 
 extension HTTPCookie {
@@ -27,9 +28,7 @@ extension HTTPCookie {
     ///
     /// See `UserDefaultsFireproofingTests` for more examples.
     static func cookieDomain(_ cookieDomain: String, matchesTestDomain testDomain: String) -> Bool {
-        return testDomain == cookieDomain
-            || ".\(testDomain)" == cookieDomain
-            || (cookieDomain.hasPrefix(".") && testDomain.hasSuffix(cookieDomain))
+        return CookiesDomainMatcher.matches(cookieDomain: cookieDomain, allowedDomains: [testDomain])
     }
 
 }

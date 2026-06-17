@@ -79,6 +79,11 @@ let package = Package(
             url: "https://github.com/duckduckgo/GRDB.swift/releases/download/2.4.2/GRDB.xcframework.zip",
             checksum: "5380265b0e70f0ed28eb1e12640eb6cde5e4bfd39893c86b31f8d17126887174"
         ),
+        .binaryTarget(
+            name: "CookiesKMP",
+            url: "https://github.com/FernandaFBMarques/Cookies-KMP/releases/download/0.1.4/CookiesKMP.xcframework.zip",
+            checksum: "0f22bb204cc7e0b26d01ce91d4be668db2df50aab327aed8072985032ecd0b0e"
+        ),
         .target(
             name: "BrowserServicesKit",
             dependencies: [
@@ -97,7 +102,8 @@ let package = Package(
                 "SecureStorage",
                 "Subscription",
                 "PixelKit",
-                "Navigation"
+                "Navigation",
+                "CookiesKMP",
             ],
             resources: [
                 .process("SmarterEncryption/Store/HTTPSUpgrade.xcdatamodeld"),
@@ -702,6 +708,7 @@ let package = Package(
                 "PersistenceTestingUtils",
                 "PrivacyConfigTestsUtils",
                 "WKAbstractions",
+                "CookiesKMP",
             ],
             resources: [
                 .copy("Resources")

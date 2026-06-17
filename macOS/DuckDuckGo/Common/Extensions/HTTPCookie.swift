@@ -17,19 +17,18 @@
 //
 
 import Foundation
+import BrowserServicesKit
 
 extension HTTPCookie {
 
     func belongsTo(_ eTLDPlus1Domain: String) -> Bool {
-        let cookieDomain = self.domain
+        let normalizedCookieDomain = domain.lowercased()
+        let normalizedETLDPlus1Domain = eTLDPlus1Domain.lowercased()
+        let cookieDomain = normalizedCookieDomain.hasSuffix(".\(normalizedETLDPlus1Domain)")
+            ? ".\(normalizedETLDPlus1Domain)"
+            : normalizedCookieDomain
 
-        // Check if the cookie's domain is the same as the given eTLD+1 domain
-        if cookieDomain == eTLDPlus1Domain { return true }
-
-        // Check if the cookie's domain is a subdomain of the given eTLD+1 domain
-        if cookieDomain.hasSuffix(".\(eTLDPlus1Domain)") { return true }
-
-        return false
+        return CookiesDomainMatcher.matches(cookieDomain: cookieDomain, allowedDomains: [normalizedETLDPlus1Domain])
     }
 
 }
