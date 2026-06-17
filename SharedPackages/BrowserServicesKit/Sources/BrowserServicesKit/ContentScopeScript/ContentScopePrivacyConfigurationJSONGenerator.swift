@@ -18,6 +18,8 @@
 
 import PrivacyConfig
 import Foundation
+import CookiesKMP
+import Common
 
 /// A protocol that defines an interface for generating a JSON representation of a the privacy configuration file.
 /// It can be used to create customised configurations
@@ -44,9 +46,55 @@ public struct ContentScopePrivacyConfigurationJSONGenerator: CustomisedPrivacyCo
 
     public var privacyConfiguration: Data? {
         guard let config = try? PrivacyConfigurationData(data: privacyConfigurationManager.currentConfig) else { return nil }
+        guard shouldInjectCookiesConfig(from: config) else { return nil }
 
         let newConfig = PrivacyConfigurationData(features: config.features, unprotectedTemporary: config.unprotectedTemporary, trackerAllowlist: config.trackerAllowlist, version: config.version)
-        return try? newConfig.toJSONData(excludeFeatures: excludedFeatures)
+        guard let configData = try? newConfig.toJSONData(excludeFeatures: excludedFeatures),
+              let configJson = String(data: configData, encoding: .utf8) else {
+            return nil
+        }
+
+        let formattedConfigJson = CookiesContentScopeConfigFormatter.shared.format(featureName: .cookie, configJson: configJson)
+        return formattedConfigJson.data(using: .utf8)
+    }
+
+    private func shouldInjectCookiesConfig(from config: PrivacyConfigurationData) -> Bool {
+        guard let input = toggleEvaluationInput(from: config) else { return false }
+        return CookiesHostParityFacade.shared.evaluateToggle(input: input).isEnabled
+    }
+
+    private func toggleEvaluationInput(from config: PrivacyConfigurationData) -> ToggleEvaluationInput? {
+        guard let cookieFeature = config.features["cookie"] else {
+            return nil
+        }
+
+        let enabledInConfig: Bool
+        switch cookieFeature.state {
+        case PrivacyConfigurationData.State.enabled:
+            enabledInConfig = true
+        case PrivacyConfigurationData.State.internal:
+            enabledInConfig = featureFlagger.internalUserDecider.isInternalUser
+        default:
+            enabledInConfig = false
+        }
+
+        return ToggleEvaluationInput(
+            featureName: .cookie,
+            defaultValue: false,
+            appVersionCode: semanticVersionCode(AppVersion.shared.versionNumber),
+            enabled: enabledInConfig,
+            minSupportedVersion: semanticVersionCode(cookieFeature.minSupportedVersion)
+        )
+    }
+
+    private func semanticVersionCode(_ version: String?) -> Int32 {
+        let segments = (version ?? "")
+            .split(separator: ".")
+            .prefix(3)
+            .map { Int($0) ?? 0 }
+
+        let paddedSegments = segments + Array(repeating: 0, count: max(0, 3 - segments.count))
+        return Int32((paddedSegments[0] * 1_000_000) + (paddedSegments[1] * 1_000) + paddedSegments[2])
     }
 
 }

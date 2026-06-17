@@ -35,17 +35,36 @@ final class ContentScopePrivacyConfigurationJSONGeneratorTests: XCTestCase {
         return manager
     }
 
+    private func cookieFeature(
+        state: String = PrivacyConfigurationData.State.enabled,
+        minSupportedVersion: String? = "0.0.0"
+    ) -> [String: Any] {
+        var feature: [String: Any] = [
+            "state": state,
+            "exceptions": []
+        ]
+        if let minSupportedVersion {
+            feature["minSupportedVersion"] = minSupportedVersion
+        }
+        return feature
+    }
+
     private func generatedJSON(from manager: MockPrivacyConfigurationManager) -> [String: Any]? {
         let generator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: MockFeatureFlagger(), privacyConfigurationManager: manager)
         guard let data = generator.privacyConfiguration,
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+              let fragment = String(data: data, encoding: .utf8),
+              let wrappedData = "{\(fragment)}".data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: wrappedData) as? [String: Any] else {
             return nil
         }
         return json
     }
 
     private func generatedFeatures(from manager: MockPrivacyConfigurationManager) -> [String: Any]? {
-        generatedJSON(from: manager)?["features"] as? [String: Any]
+        guard let cookieConfig = generatedJSON(from: manager)?["cookie"] as? [String: Any] else {
+            return nil
+        }
+        return cookieConfig["features"] as? [String: Any]
     }
 
     private func jsonString(from dict: [String: Any]) -> String {
@@ -58,6 +77,7 @@ final class ContentScopePrivacyConfigurationJSONGeneratorTests: XCTestCase {
 
     func testWhenAutoconsentPresentThenItIsExcludedFromOutput() {
         let features: [String: Any] = [
+            "cookie": cookieFeature(),
             "autoconsent": ["state": "enabled", "exceptions": []],
             "contentBlocking": ["state": "enabled", "exceptions": []]
         ]
@@ -69,6 +89,7 @@ final class ContentScopePrivacyConfigurationJSONGeneratorTests: XCTestCase {
         }
 
         XCTAssertNil(outputFeatures["autoconsent"], "autoconsent must be excluded from C-S-S config")
+        XCTAssertNotNil(outputFeatures["cookie"], "cookie feature must still be present")
         XCTAssertNotNil(outputFeatures["contentBlocking"], "other features must still be present")
     }
 
@@ -76,6 +97,7 @@ final class ContentScopePrivacyConfigurationJSONGeneratorTests: XCTestCase {
 
     func testWhenTrackerAllowlistPresentThenItIsExcluded() {
         let features: [String: Any] = [
+            "cookie": cookieFeature(),
             "contentBlocking": ["state": "enabled", "exceptions": []]
         ]
         let manager = makeManager(features: features)
@@ -87,6 +109,28 @@ final class ContentScopePrivacyConfigurationJSONGeneratorTests: XCTestCase {
 
         XCTAssertNil(outputFeatures["trackerAllowlist"], "trackerAllowlist must be excluded (not needed by isolated script)")
         XCTAssertNil(outputFeatures["autoconsent"])
+    }
+
+    // MARK: - Cookies KMP gating
+
+    func testWhenCookieFeatureDisabledThenReturnsNil() {
+        let manager = makeManager(features: [
+            "cookie": cookieFeature(state: PrivacyConfigurationData.State.disabled, minSupportedVersion: nil)
+        ])
+
+        let generator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: MockFeatureFlagger(), privacyConfigurationManager: manager)
+
+        XCTAssertNil(generator.privacyConfiguration)
+    }
+
+    func testWhenCookieFeatureRequiresHigherVersionThenReturnsNil() {
+        let manager = makeManager(features: [
+            "cookie": cookieFeature(state: PrivacyConfigurationData.State.enabled, minSupportedVersion: "999.0.0")
+        ])
+
+        let generator = ContentScopePrivacyConfigurationJSONGenerator(featureFlagger: MockFeatureFlagger(), privacyConfigurationManager: manager)
+
+        XCTAssertNil(generator.privacyConfiguration)
     }
 
     // MARK: - Nil on bad input
