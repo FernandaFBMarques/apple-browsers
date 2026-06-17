@@ -17,6 +17,7 @@
 //
 
 import Common
+import BrowserServicesKit
 import FoundationExtensions
 import Foundation
 import CoreData
@@ -193,7 +194,7 @@ internal class FireproofDomains: DomainFireproofStatusProviding {
         let domainWithoutDotPrefix = cookieDomain.dropping(prefix: ".")
         let eTLDPlus1Domain = tld.eTLDplus1(domainWithoutDotPrefix) ?? domainWithoutDotPrefix
 
-        return container.contains(domain: eTLDPlus1Domain)
+        return CookiesDomainMatcher.matches(cookieDomain: eTLDPlus1Domain, allowedDomains: container.domains)
     }
 
     func isFireproof(fireproofDomain domain: String) -> Bool {
