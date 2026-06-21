@@ -54,7 +54,8 @@ public struct ContentScopePrivacyConfigurationJSONGenerator: CustomisedPrivacyCo
             return nil
         }
 
-        let formattedConfigJson = CookiesContentScopeConfigFormatter.shared.format(featureName: .cookie, configJson: configJson)
+        let input = ConfigFormattingInput(featureName: .cookie, configJson: configJson)
+        let formattedConfigJson = CookiesHostParityFacade.shared.formatConfig(input: input)
         return formattedConfigJson.data(using: .utf8)
     }
 
